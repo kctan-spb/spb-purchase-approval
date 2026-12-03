@@ -36,6 +36,7 @@ export function RequestList({
             href={`/requests/${r.id}`}
             className="card block p-4 transition hover:border-brand-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
+            {r.ref_no && <p className="mb-0.5 text-xs font-semibold tracking-wide text-gold uppercase">Reference {r.ref_no}</p>}
             <div className="flex items-start justify-between gap-3">
               <h3 className="line-clamp-2 min-w-0 flex-1 text-lg leading-snug font-semibold break-words text-ink">{r.title}</h3>
               <StatusBadge status={r.status} />

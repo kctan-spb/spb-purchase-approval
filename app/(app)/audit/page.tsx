@@ -16,6 +16,53 @@ const ACTION_STYLE: Record<string, string> = {
   delete: "bg-sunken text-ink ring-line",
 };
 
+const DOC_LABEL: Record<string, string> = {
+  verified: "matches",
+  probable: "probably matches",
+  mismatch: "MISMATCH",
+  unreadable: "unreadable",
+  unsupported: "not checkable",
+  error: "check failed",
+  not_checked: "not checked",
+  none: "no document",
+};
+
+const plain = (v: unknown): string =>
+  Array.isArray(v) ? v.map(plain).join(", ") : typeof v === "number" ? String(v) : typeof v === "string" ? v : "";
+
+/** Plain-English note for payment and document-check audit entries (never contains a full account number). */
+function paymentNote(action: string, d: Record<string, unknown>): string | undefined {
+  const ref = typeof d.ref_no === "string" && d.ref_no ? `Reference ${d.ref_no}` : "";
+  const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ") || undefined;
+  switch (action) {
+    case "payee_saved":
+      return join(ref, `payee ${plain(d.payee)}`, plain(d.bank), plain(d.account_masked));
+    case "batch_created":
+      return join(
+        `Listing ${plain(d.batch_no)}`,
+        `${plain(d.rows)} payment${Number(d.rows) === 1 ? "" : "s"}`,
+        `${plain(d.currency)} ${typeof d.total === "number" || typeof d.total === "string" ? Number(d.total).toFixed(2) : ""}`.trim(),
+      );
+    case "batch_paid":
+      return join(`Listing ${plain(d.batch_no)} marked as paid`);
+    case "batch_void":
+      return join(`Listing ${plain(d.batch_no)} voided`, d.reason ? `reason: ${plain(d.reason)}` : "");
+    case "batch_download":
+      return join(`Listing ${plain(d.batch_no)} downloaded`);
+    case "doc_check": {
+      const s = plain(d.status);
+      return join(
+        ref,
+        `Document check: ${DOC_LABEL[s] ?? s}`,
+        plain(d.entered) && `entered ${plain(d.entered)}`,
+        plain(d.best) && `found ${plain(d.best)}`,
+      );
+    }
+    default:
+      return undefined;
+  }
+}
+
 export default async function AuditPage({
   searchParams,
 }: {
@@ -24,6 +71,7 @@ export default async function AuditPage({
   const tf = resolveTimeframe(await searchParams);
   const [logs, user] = await Promise.all([listAuditLogs(200, { from: tf.from, to: tf.to }), getCurrentUser()]);
   const canApprove = !!user?.canApprove;
+  const seesAll = canApprove || !!user?.isFinance;
   const exportHref = `/api/export?${filterQuery({
     type: "audit",
     range: tf.range === "all" ? undefined : tf.range,
@@ -35,8 +83,8 @@ export default async function AuditPage({
     <div className="mx-auto max-w-4xl">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="page-title">{canApprove ? "Audit trail" : "Your activity"}</h1>
-          {!canApprove && (
+          <h1 className="page-title">{seesAll ? "Audit trail" : "Your activity"}</h1>
+          {!seesAll && (
             <p className="mt-1 text-sm text-muted">What you did, and what happened to the requests you submitted.</p>
           )}
         </div>
@@ -63,7 +111,8 @@ export default async function AuditPage({
             const role = (r: unknown) => ROLE_LABEL[String(r)] ?? String(r);
             const limit = (v: unknown) => (v === null || v === undefined ? "default" : formatMoney(Number(v), "MYR"));
             const amountMyr = d.amount_myr !== null && d.amount_myr !== undefined ? Number(d.amount_myr) : undefined;
-            const note = (d.comment ??
+            const note = (paymentNote(l.action, d) ??
+              d.comment ??
               (d.role_to
                 ? `Role: ${role(d.role_from)} → ${role(d.role_to)}${
                     "limit_to" in d || "limit_from" in d ? ` · limit ${limit(d.limit_from)} → ${limit(d.limit_to)}` : ""
@@ -85,6 +134,14 @@ export default async function AuditPage({
                       {l.action}
                     </span>
                     <span className="text-sm text-muted">{l.entity_type.replace("_", " ")}</span>
+                    {l.entity_type === "payment_batch" && l.entity_id && user?.isFinance && (
+                      <Link
+                        href={`/payments/batches/${l.entity_id}`}
+                        className="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-brand-700 hover:underline"
+                      >
+                        View listing
+                      </Link>
+                    )}
                     {l.entity_type === "purchase_request" && l.entity_id && (
                       <Link
                         href={`/requests/${l.entity_id}`}

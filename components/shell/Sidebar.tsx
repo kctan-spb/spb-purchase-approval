@@ -6,14 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
 import { BrandMark } from "@/components/BrandMark";
 
-type ShellUser = { name: string; email: string; role: string; canApprove: boolean; isAdmin: boolean };
+type ShellUser = { name: string; email: string; role: string; canApprove: boolean; isAdmin: boolean; isFinance: boolean };
 
-const ROLE_LABEL: Record<string, string> = { requester: "Staff", approver: "Approver", admin: "Admin" };
+const ROLE_LABEL: Record<string, string> = { requester: "Staff", approver: "Approver", finance: "Finance", admin: "Admin" };
 
-const NAV: { href: string; label: string; approverOnly?: boolean; adminOnly?: boolean }[] = [
+const NAV: { href: string; label: string; approverOnly?: boolean; adminOnly?: boolean; financeOnly?: boolean }[] = [
   { href: "/", label: "Requests" },
   { href: "/requests/new", label: "New request" },
   { href: "/approvals", label: "Approvals", approverOnly: true },
+  { href: "/payments", label: "Payments", financeOnly: true },
   { href: "/categories", label: "Categories", adminOnly: true },
   { href: "/audit", label: "Audit" },
   { href: "/users", label: "Users", adminOnly: true },
@@ -26,7 +27,16 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
 }
 
-export function Sidebar({ user, pendingCount = 0 }: { user: ShellUser; pendingCount?: number }) {
+export function Sidebar({
+  user,
+  pendingCount = 0,
+  paymentsCount = 0,
+}: {
+  user: ShellUser;
+  pendingCount?: number;
+  /** Approved requests that still need payee details or a payment listing (Finance/admin only). */
+  paymentsCount?: number;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -84,7 +94,9 @@ export function Sidebar({ user, pendingCount = 0 }: { user: ShellUser; pendingCo
 
   const links = (
     <nav aria-label="Main" className="flex flex-col gap-1 p-3">
-      {NAV.filter((n) => (!n.approverOnly || user.canApprove) && (!n.adminOnly || user.isAdmin)).map((n) => (
+      {NAV.filter(
+        (n) => (!n.approverOnly || user.canApprove) && (!n.adminOnly || user.isAdmin) && (!n.financeOnly || user.isFinance),
+      ).map((n) => (
         <Link
           key={n.href}
           href={n.href}
@@ -96,7 +108,17 @@ export function Sidebar({ user, pendingCount = 0 }: { user: ShellUser; pendingCo
               : "text-ink hover:bg-sunken active:bg-sunken"
           }`}
         >
-          <span className="min-w-0 flex-1">{n.href === "/audit" ? (user.canApprove ? "Audit trail" : "My activity") : n.label}</span>
+          <span className="min-w-0 flex-1">{n.href === "/audit" ? (user.canApprove || user.isFinance ? "Audit trail" : "My activity") : n.label}</span>
+          {n.href === "/payments" && paymentsCount > 0 && (
+            <span
+              className={`ml-2 inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                isActive(pathname, n.href) ? "bg-white text-brand-700" : "bg-brand-600 text-white"
+              }`}
+            >
+              {paymentsCount > 99 ? "99+" : paymentsCount}
+              <span className="sr-only"> need payee details or a listing</span>
+            </span>
+          )}
           {n.href === "/approvals" && pendingCount > 0 && (
             <span
               className={`ml-2 inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${

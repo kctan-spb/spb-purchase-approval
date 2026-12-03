@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { parseAmount } from "@/lib/money";
 import type { FormState } from "@/lib/db/types";
 
-const ROLES = ["requester", "approver", "admin"];
+const ROLES = ["requester", "approver", "finance", "admin"];
 
 export async function setUserRole(userId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const role = String(fd.get("role") ?? "");

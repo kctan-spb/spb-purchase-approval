@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/db/types";
 const ROLES = [
   { value: "requester", label: "Staff" },
   { value: "approver", label: "Approver" },
+  { value: "finance", label: "Finance" },
   { value: "admin", label: "Admin" },
 ];
 

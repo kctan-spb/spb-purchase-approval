@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { getCurrentUser } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { resolveTimeframe } from "@/lib/timeframe";
+import { CURRENCIES } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,7 @@ export async function GET(request: NextRequest) {
     } else {
       const reqs = await fetchAll<{
         id: string;
+        ref_no: string | null;
         created_at: string;
         title: string;
         description: string;
@@ -123,7 +125,7 @@ export async function GET(request: NextRequest) {
         let q = db
           .from("purchase_requests")
           .select(
-            "id, created_at, title, description, amount, currency, amount_myr, category, vendor, routine, status, requester_name, requester_email",
+            "id, ref_no, created_at, title, description, amount, currency, amount_myr, category, vendor, routine, status, requester_name, requester_email",
           )
           .order("created_at", { ascending: false })
           .order("id")
@@ -145,6 +147,19 @@ export async function GET(request: NextRequest) {
         approver_name: string | null;
         approver_email: string | null;
       };
+      // Payment status column: only Finance/admin can read it (finance_payment_queue is Finance-only).
+      let payStatus: Map<string, string> | null = null;
+      if (user.isFinance) {
+        payStatus = new Map();
+        for (const cur of CURRENCIES) {
+          const { data: q, error: qe } = await db.rpc("finance_payment_queue", { p_currency: cur });
+          if (qe) throw new Error(qe.message);
+          for (const p of (q ?? []) as { request_id: string; payment_status: string | null; batch_no: string | null }[]) {
+            if (p.payment_status)
+              payStatus.set(p.request_id, p.payment_status === "exported" && p.batch_no ? `in listing ${p.batch_no}` : p.payment_status);
+          }
+        }
+      }
       const decisions = new Map<string, Decision>();
       const attachmentCount = new Map<string, number>();
       const ids = reqs.map((r) => r.id);
@@ -170,13 +185,14 @@ export async function GET(request: NextRequest) {
       }
 
       headers = [
-        "Request ID", "Submitted (MYT)", "Title", "Description", "Amount", "Currency", "Amount (MYR)", "Category",
+        "Reference no.", "Request ID", "Submitted (MYT)", "Title", "Description", "Amount", "Currency", "Amount (MYR)", "Category",
         "Vendor", "Routine", "Status", "Requested by", "Requester email", "Decision", "Decision comment",
-        "Decided by", "Decider email", "Decided (MYT)", "Attachments",
+        "Decided by", "Decider email", "Decided (MYT)", "Attachments", ...(payStatus ? ["Payment status"] : []),
       ];
       rows = reqs.map((r) => {
         const d = decisions.get(r.id);
         return [
+          r.ref_no ?? "",
           r.id,
           myt(r.created_at),
           r.title,
@@ -196,6 +212,7 @@ export async function GET(request: NextRequest) {
           d?.approver_email ?? "",
           myt(d?.created_at),
           attachmentCount.get(r.id) ?? 0,
+          ...(payStatus ? [r.status === "approved" ? (payStatus.get(r.id) ?? "no payee details") : ""] : []),
         ];
       });
     }

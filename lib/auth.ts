@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = "requester" | "approver" | "admin";
+export type Role = "requester" | "approver" | "finance" | "admin";
 
 export type CurrentUser = {
   id: string;
@@ -10,10 +10,12 @@ export type CurrentUser = {
   role: Role;
   canApprove: boolean;
   isAdmin: boolean;
+  /** Finance or admin: may prepare payments. Finance cannot approve. */
+  isFinance: boolean;
 };
 
 /** Names shown to people: requester is "Staff". */
-export const ROLE_LABEL: Record<string, string> = { requester: "Staff", approver: "Approver", admin: "Admin" };
+export const ROLE_LABEL: Record<string, string> = { requester: "Staff", approver: "Approver", finance: "Finance", admin: "Admin" };
 
 // getUser() asks the auth server for the current record (not just the cached JWT), so a role change by an
 // admin shows up on the next page load. The database enforces permissions itself, from its own tables.
@@ -23,7 +25,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const u = data.user;
   if (!u) return null;
   const raw = (u.app_metadata as { role?: string } | undefined)?.role;
-  const role: Role = raw === "admin" || raw === "approver" ? raw : "requester";
+  const role: Role = raw === "admin" || raw === "approver" || raw === "finance" ? raw : "requester";
   const email = u.email ?? "";
   const name =
     (u.user_metadata as { full_name?: string } | undefined)?.full_name?.trim() || email.split("@")[0];
@@ -34,6 +36,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role,
     canApprove: role === "approver" || role === "admin",
     isAdmin: role === "admin",
+    isFinance: role === "finance" || role === "admin",
   };
 });
 

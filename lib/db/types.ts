@@ -2,6 +2,8 @@ export type RequestStatus = "pending" | "approved" | "rejected";
 
 export type PurchaseRequest = {
   id: string;
+  /** Human-readable reference, e.g. PR-2026-00012 (migration 0008). */
+  ref_no: string | null;
   user_id: string | null;
   title: string;
   description: string;

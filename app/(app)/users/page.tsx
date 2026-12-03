@@ -39,7 +39,9 @@ export default async function UsersPage() {
       <h1 className="page-title mb-1">Users</h1>
       <p className="mb-2 text-sm text-muted">
         Everyone who has signed up. Staff submit requests and see their own. Approvers can also decide on requests up to
-        their approval limit. Admins can also manage categories and users.
+        their approval limit. Finance users prepare payments: they can see every request and enter the payee&apos;s bank
+        details, create payment listings for the bank and mark them paid, but they cannot approve or reject. Admins
+        can do everything, including managing categories and users.
       </p>
       <p className="mb-5 text-sm text-muted">
         Role and limit changes apply immediately for database access. The person&apos;s screen updates on their next

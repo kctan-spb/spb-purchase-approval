@@ -12,6 +12,7 @@ import { formatBytes, formatDate, formatMoney } from "@/lib/format";
 import { getApprovalLimit, getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { whyCannotDecide } from "@/lib/decision";
+import { PaymentStatus } from "@/features/payments/components/PaymentStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +115,8 @@ export default async function RequestDetail({
           </div>
         ))}
       </dl>
+
+      <PaymentStatus requestId={r.id} refNo={r.ref_no} requestStatus={r.status} />
 
       <section className="mt-8" aria-labelledby="attachments-h">
         <h2 id="attachments-h" className="mb-3 text-xl font-semibold text-ink">
